@@ -1,0 +1,40 @@
+API 配置说明
+
+重要约定:
+- 文档只写 base_url、模型名、环境变量名和调用方式。
+- 真实 api_key 不写入文档、代码、前端或 Git。
+- 本地开发可写入 .env.local，该文件已被 .gitignore 忽略。
+- 服务启动前把密钥加载到环境变量。
+
+DeepSeek:
+base_url (OpenAI): https://api.deepseek.com
+base_url (Anthropic): https://api.deepseek.com/anthropic
+api_key 环境变量: DEEPSEEK_API_KEY
+
+推荐模型:
+- deepseek-v4-flash
+- deepseek-v4-pro
+
+已标记弃用:
+- deepseek-chat
+- deepseek-reasoner
+
+PowerShell 示例:
+$env:DEEPSEEK_BASE_URL="https://api.deepseek.com"
+$env:DEEPSEEK_MODEL="deepseek-v4-flash"
+$env:DEEPSEEK_API_KEY="<your_deepseek_api_key>"
+
+接口调用示例:
+POST /api/fault/diagnose-path
+字段:
+- input_path: 本地 .mat/.npy/.csv/.txt 文件路径
+- segment_index: 信号窗口序号
+- signal_length: 默认 2560
+- device: cpu
+- use_llm_report: true 时调用 DeepSeek 生成增强报告
+
+大厂常见做法:
+- 本地: .env.local
+- CI/CD: 平台 Secrets
+- 生产: Vault / 云厂商 Secret Manager / Kubernetes Secrets
+- 泄露后: 立即禁用旧 key，重新生成并更新环境变量

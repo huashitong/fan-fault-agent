@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>轴承故障诊断</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --text: #172033;
+      --muted: #647084;
+      --border: #dce3ee;
+      --primary: #2457d6;
+      --primary-soft: #eaf0ff;
+      --success: #16825d;
+      --warning: #b86e00;
+      --danger: #c83737;
+      --shadow: 0 8px 24px rgba(24, 39, 75, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+    }
+
+    .sidebar {
+      background: #111827;
+      color: #dbe4f0;
+      padding: 22px 18px;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 28px;
+    }
+
+    .nav-item {
+      padding: 10px 12px;
+      border-radius: 6px;
+      color: #aebbd0;
+      margin-bottom: 6px;
+    }
+
+    .nav-item.active {
+      background: rgba(255,255,255,0.1);
+      color: #ffffff;
+    }
+
+    main {
+      padding: 24px;
+      max-width: 1280px;
+      width: 100%;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.25;
+    }
+
+    .subtle {
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .status-pill {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(360px, 430px) 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .panel-body { padding: 18px; }
+
+    .form-group { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 10px;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(36,87,214,0.12);
+    }
+
+    .file-box {
+      border: 1px dashed #aebbd0;
+      border-radius: 8px;
+      padding: 18px;
+      background: #fbfcff;
+      cursor: pointer;
+    }
+
+    .file-name {
+      margin-top: 8px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      height: 38px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 14px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      background: #fbfcff;
+      min-height: 86px;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .metric .value.success { color: var(--success); }
+    .metric .value.warning { color: var(--warning); }
+    .metric .value.danger { color: var(--danger); }
+
+    .steps {
+      display: grid;
+      gap: 10px;
+    }
+
+    .step {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 26px 1fr;
+      gap: 10px;
+      align-items: start;
+      background: #fff;
+    }
+
+    .dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      margin-top: 2px;
+      background: var(--primary);
+    }
+
+    .step-title {
+      font-weight: 700;
+    }
+
+    .step-msg {
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .prob-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .prob-row {
+      display: grid;
+      grid-template-columns: 90px 1fr 70px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .bar {
+      height: 10px;
+      border-radius: 999px;
+      background: #edf1f7;
+      overflow: hidden;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      background: #0f172a;
+      color: #e5edf8;
+      border-radius: 8px;
+      padding: 16px;
+      min-height: 220px;
+      max-height: 460px;
+      overflow: auto;
+      font: 13px/1.6 Consolas, "Courier New", monospace;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      background: #fff;
+    }
+
+    .history-item:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .batch-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .batch-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+
+    .error {
+      display: none;
+      margin-top: 12px;
+      color: var(--danger);
+      background: #fff1f1;
+      border: 1px solid #ffd0d0;
+      padding: 10px 12px;
+      border-radius: 6px;
+    }
+
+    .hint {
+      margin-top: 10px;
+      color: var(--muted);
+      background: #f7f9fc;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 6px;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      main { padding: 16px; }
+      .layout { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .row { grid-template-columns: 1fr; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">故障诊断平台</div>
+      <div class="nav-item active">单文件诊断</div>
+      <div class="nav-item">诊断历史</div>
+      <div class="nav-item">报告中心</div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <h1>轴承故障诊断</h1>
+          <div class="subtle">本地 CNN 诊断模型 + FastAPI + 可选 DeepSeek 报告增强</div>
+        </div>
+        <div class="status-pill" id="apiStatus">API: 检查中</div>
+      </div>
+
+      <div class="layout">
+        <section class="panel">
+          <div class="panel-header">诊断输入</div>
+          <div class="panel-body">
+            <div class="form-group">
+              <label>API 地址</label>
+              <input id="apiBase" type="text" value="http://127.0.0.1:8002">
+            </div>
+
+            <div class="form-group">
+              <label>上传文件</label>
+              <div class="file-box" id="fileBox">
+                <input id="fileInput" type="file" accept=".mat,.npy,.csv,.txt,.cls" multiple hidden>
+                <div><strong>选择 .mat / .npy / .csv / .txt / .cls 文件，可多选</strong></div>
+                <div class="file-name" id="fileName">未选择文件</div>
+                <div class="file-name" id="fileMeta"></div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="form-group">
+                <label>segment_index</label>
+                <input id="segmentIndex" type="number" min="0" value="0">
+              </div>
+              <div class="form-group">
+                <label>signal_length</label>
+                <input id="signalLength" type="number" min="128" value="2560">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>MAT 变量名</label>
+              <select id="matKey">
+                <option value="">留空自动选择 DE_time / FE_time / BA_time</option>
+              </select>
+              <div class="hint" id="matHint">选择 .mat 文件后可自动读取变量列表。</div>
+            </div>
+
+            <div class="check-row">
+              <input id="useLlm" type="checkbox">
+              <label for="useLlm" style="margin:0;font-weight:600">启用 DeepSeek 增强报告</label>
+            </div>
+            <div class="check-row">
+              <input id="allSegments" type="checkbox">
+              <label for="allSegments" style="margin:0;font-weight:600">自动切分全部窗口并综合诊断</label>
+            </div>
+            <div class="hint" id="deepseekHint">DeepSeek 配置检测中。</div>
+
+            <div class="actions">
+              <button class="primary" id="diagnoseBtn">开始诊断</button>
+              <button id="refreshHistoryBtn">刷新历史</button>
+            </div>
+
+            <div class="error" id="errorBox"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <span>诊断结果</span>
+            <span id="runId" class="subtle"></span>
+          </div>
+          <div class="panel-body">
+            <div class="summary-grid">
+              <div class="metric">
+                <div class="label">故障类别</div>
+                <div class="value" id="faultType">-</div>
+              </div>
+              <div class="metric">
+                <div class="label">置信度</div>
+                <div class="value success" id="confidence">-</div>
+              </div>
+              <div class="metric">
+                <div class="label">模型输入</div>
+                <div class="value" id="signalShape" style="font-size:18px">-</div>
+              </div>
+              <div class="metric">
+                <div class="label">风险等级</div>
+                <div class="value warning" id="riskLevel">-</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div>
+                <div class="panel-header" style="border:1px solid var(--border);border-radius:8px 8px 0 0">Agent 步骤</div>
+                <div class="panel-body" style="border:1px solid var(--border);border-top:0;border-radius:0 0 8px 8px">
+                  <div class="steps" id="steps"></div>
+                </div>
+              </div>
+              <div>
+                <div class="panel-header" style="border:1px solid var(--border);border-radius:8px 8px 0 0">类别概率</div>
+                <div class="panel-body" style="border:1px solid var(--border);border-top:0;border-radius:0 0 8px 8px">
+                  <div class="prob-list" id="probList"></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:18px">
+              <div class="panel-header" style="border:1px solid var(--border);border-radius:8px 8px 0 0">
+                <span>诊断报告</span>
+                <span class="actions">
+                  <button id="copyReportBtn">复制</button>
+                  <button id="downloadReportBtn">下载</button>
+                </span>
+              </div>
+              <div class="hint" id="reportHint" style="border-radius:0;border-top:0;display:none"></div>
+              <pre id="report">暂无报告</pre>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" style="margin-top:18px">
+        <div class="panel-header">批量结果</div>
+        <div class="panel-body">
+          <div class="batch-list" id="batchList"></div>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:18px">
+        <div class="panel-header">历史记录</div>
+        <div class="panel-body">
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const els = {
+      apiBase: document.getElementById('apiBase'),
+      apiStatus: document.getElementById('apiStatus'),
+      fileBox: document.getElementById('fileBox'),
+      fileInput: document.getElementById('fileInput'),
+      fileName: document.getElementById('fileName'),
+      fileMeta: document.getElementById('fileMeta'),
+      segmentIndex: document.getElementById('segmentIndex'),
+      signalLength: document.getElementById('signalLength'),
+      matKey: document.getElementById('matKey'),
+      matHint: document.getElementById('matHint'),
+      useLlm: document.getElementById('useLlm'),
+      allSegments: document.getElementById('allSegments'),
+      deepseekHint: document.getElementById('deepseekHint'),
+      diagnoseBtn: document.getElementById('diagnoseBtn'),
+      refreshHistoryBtn: document.getElementById('refreshHistoryBtn'),
+      errorBox: document.getElementById('errorBox'),
+      faultType: document.getElementById('faultType'),
+      confidence: document.getElementById('confidence'),
+      signalShape: document.getElementById('signalShape'),
+      riskLevel: document.getElementById('riskLevel'),
+      runId: document.getElementById('runId'),
+      steps: document.getElementById('steps'),
+      probList: document.getElementById('probList'),
+      report: document.getElementById('report'),
+      reportHint: document.getElementById('reportHint'),
+      copyReportBtn: document.getElementById('copyReportBtn'),
+      downloadReportBtn: document.getElementById('downloadReportBtn'),
+      batchList: document.getElementById('batchList'),
+      historyList: document.getElementById('historyList'),
+    };
+
+    let selectedFiles = [];
+    let lastReport = '';
+    let deepseekConfigured = false;
+
+    function api(path) {
+      return els.apiBase.value.replace(/\/$/, '') + path;
+    }
+
+    function showError(message) {
+      els.errorBox.textContent = message;
+      els.errorBox.style.display = message ? 'block' : 'none';
+    }
+
+    function percent(value) {
+      return `${(Number(value || 0) * 100).toFixed(4)}%`;
+    }
+
+    async function checkApi() {
+      try {
+        const res = await fetch(api('/api/health'));
+        if (!res.ok) throw new Error(res.statusText);
+        const data = await res.json();
+        els.apiStatus.textContent = `API: ${data.status}`;
+        deepseekConfigured = Boolean(data.deepseek_configured);
+        els.deepseekHint.textContent = deepseekConfigured
+          ? `DeepSeek 已配置，模型：${data.deepseek_model || '-'}`
+          : 'DeepSeek 未配置：勾选增强报告时会回退模板报告。';
+      } catch (err) {
+        els.apiStatus.textContent = 'API: 未连接';
+        els.deepseekHint.textContent = 'API 未连接，无法检测 DeepSeek 配置。';
+      }
+    }
+
+    function renderSteps(state) {
+      const steps = state?.steps || [];
+      els.steps.innerHTML = steps.map(step => `
+        <div class="step">
+          <div class="dot"></div>
+          <div>
+            <div class="step-title">${step.agent || '-'}</div>
+            <div class="step-msg">${step.message || ''}</div>
+          </div>
+        </div>
+      `).join('') || '<div class="subtle">暂无步骤</div>';
+    }
+
+    function renderProbabilities(diagnosis) {
+      const probs = diagnosis?.probabilities_zh || {};
+      const rows = Object.entries(probs).sort((a, b) => b[1] - a[1]);
+      els.probList.innerHTML = rows.map(([name, value]) => `
+        <div class="prob-row">
+          <div>${name}</div>
+          <div class="bar"><span style="width:${Math.min(100, value * 100)}%"></span></div>
+          <div>${percent(value)}</div>
+        </div>
+      `).join('') || '<div class="subtle">暂无概率</div>';
+    }
+
+    function renderResult(payload) {
+      const data = payload.data || payload;
+      const diagnosis = data.diagnosis || {};
+      els.runId.textContent = data.run_id || '';
+      els.faultType.textContent = diagnosis.fault_type_zh || '-';
+      els.confidence.textContent = diagnosis.confidence == null ? '-' : percent(diagnosis.confidence);
+      els.signalShape.textContent = diagnosis.signal_shape ? diagnosis.signal_shape.join(' x ') : '-';
+      els.riskLevel.textContent = diagnosis.risk_level || '-';
+      els.report.textContent = data.report || '暂无报告';
+      lastReport = data.report || '';
+      const llmStatus = data.state?.llm_report_status;
+      if (llmStatus?.fallback) {
+        els.reportHint.textContent = 'DeepSeek 报告生成失败，已回退模板报告。';
+        els.reportHint.style.display = 'block';
+      } else if (llmStatus?.status === 'success') {
+        els.reportHint.textContent = '当前报告由 DeepSeek 增强生成。';
+        els.reportHint.style.display = 'block';
+      } else {
+        els.reportHint.style.display = 'none';
+      }
+      renderProbabilities(diagnosis);
+
+      if (data.state) {
+        renderSteps(data.state);
+      } else if (data.state_path) {
+        loadRun(data.run_id, false);
+      }
+    }
+
+    async function runDiagnosis() {
+      showError('');
+      if (!selectedFiles.length) {
+        showError('请选择诊断文件');
+        return;
+      }
+
+      const form = new FormData();
+      selectedFiles.forEach(file => form.append('files', file));
+      form.append('segment_index', els.segmentIndex.value || '0');
+      form.append('signal_length', els.signalLength.value || '2560');
+      form.append('device', 'cpu');
+      form.append('use_llm_report', els.useLlm.checked ? 'true' : 'false');
+      form.append('all_segments', els.allSegments.checked ? 'true' : 'false');
+      if (els.matKey.value.trim()) form.append('mat_key', els.matKey.value.trim());
+      if (els.useLlm.checked && !deepseekConfigured) {
+        showError('DeepSeek 未配置，后端会使用模板报告或回退模板报告。');
+      }
+
+      els.diagnoseBtn.disabled = true;
+      els.diagnoseBtn.textContent = '诊断中...';
+      els.report.textContent = '正在诊断...';
+
+      try {
+        const res = await fetch(api('/api/fault/batch-diagnose'), {
+          method: 'POST',
+          body: form,
+        });
+        const data = await res.json();
+        if (!res.ok || data.code !== 0) {
+          throw new Error(data.detail || data.message || '诊断失败');
+        }
+        renderBatchResult(data);
+        const completed = (data.data.items || []).find(item => item.status === 'completed');
+        if (completed?.result) renderResult({ data: completed.result });
+        await loadHistory();
+      } catch (err) {
+        showError(err.message || String(err));
+      } finally {
+        els.diagnoseBtn.disabled = false;
+        els.diagnoseBtn.textContent = '开始诊断';
+      }
+    }
+
+    function renderBatchResult(payload) {
+      const items = payload.data?.items || [];
+      els.batchList.innerHTML = items.map(item => {
+        const result = item.result || {};
+        const diagnosis = result.diagnosis || {};
+        const title = item.status === 'completed'
+          ? `${diagnosis.fault_type_zh || '-'} · ${diagnosis.confidence == null ? '-' : percent(diagnosis.confidence)}`
+          : item.status === 'saved'
+            ? item.message
+            : item.error || '处理失败';
+        return `
+          <div class="batch-item">
+            <strong>${item.filename || '-'}</strong>
+            <div class="subtle">${item.status} · ${title}</div>
+          </div>
+        `;
+      }).join('') || '<div class="subtle">暂无批量结果</div>';
+    }
+
+    async function loadRun(runId, updateReport = true) {
+      if (!runId) return;
+      try {
+        const res = await fetch(api(`/api/fault/runs/${encodeURIComponent(runId)}`));
+        const data = await res.json();
+        if (!res.ok || data.code !== 0) throw new Error(data.detail || '读取记录失败');
+        const payload = data.data;
+        els.runId.textContent = payload.run_id;
+        els.faultType.textContent = payload.diagnosis?.fault_type_zh || '-';
+        els.confidence.textContent = payload.diagnosis?.confidence == null ? '-' : percent(payload.diagnosis.confidence);
+        els.signalShape.textContent = payload.diagnosis?.signal_shape ? payload.diagnosis.signal_shape.join(' x ') : '-';
+        els.riskLevel.textContent = payload.diagnosis?.risk_level || '-';
+        renderSteps(payload.state);
+        renderProbabilities(payload.diagnosis);
+        const llmStatus = payload.state?.llm_report_status;
+        if (llmStatus?.fallback) {
+          els.reportHint.textContent = 'DeepSeek 报告生成失败，已回退模板报告。';
+          els.reportHint.style.display = 'block';
+        } else if (llmStatus?.status === 'success') {
+          els.reportHint.textContent = '当前报告由 DeepSeek 增强生成。';
+          els.reportHint.style.display = 'block';
+        } else {
+          els.reportHint.style.display = 'none';
+        }
+        if (updateReport) {
+          els.report.textContent = payload.report || '暂无报告';
+          lastReport = payload.report || '';
+        }
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch(api('/api/fault/runs'));
+        const data = await res.json();
+        if (!res.ok || data.code !== 0) throw new Error(data.detail || '读取历史失败');
+        const items = data.data.items || [];
+        els.historyList.innerHTML = items.slice(0, 12).map(item => `
+          <div class="history-item" data-run="${item.run_id}">
+            <strong>${item.run_id}</strong>
+            <div class="subtle">${item.fault_type_zh || '-'} · ${item.confidence == null ? '-' : percent(item.confidence)} · ${item.finished_at || item.started_at || ''}</div>
+          </div>
+        `).join('') || '<div class="subtle">暂无历史记录</div>';
+      } catch (err) {
+        els.historyList.innerHTML = '<div class="subtle">历史记录读取失败</div>';
+      }
+    }
+
+    els.fileBox.addEventListener('click', () => els.fileInput.click());
+    els.fileInput.addEventListener('change', () => {
+      selectedFiles = Array.from(els.fileInput.files || []);
+      els.fileName.textContent = selectedFiles.length
+        ? selectedFiles.map(file => file.name).join('，')
+        : '未选择文件';
+      const totalSize = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+      const formats = [...new Set(selectedFiles.map(file => file.name.split('.').pop().toUpperCase()))];
+      els.fileMeta.textContent = selectedFiles.length
+        ? `${selectedFiles.length} 个文件 · ${(totalSize / 1024).toFixed(2)} KB · ${formats.join('/')}`
+        : '';
+      loadMatKeys();
+    });
+    els.diagnoseBtn.addEventListener('click', runDiagnosis);
+    els.refreshHistoryBtn.addEventListener('click', loadHistory);
+    els.copyReportBtn.addEventListener('click', async () => {
+      if (!lastReport) return showError('暂无报告可复制');
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(lastReport);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = lastReport;
+        textarea.style.position = 'fixed';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        textarea.remove();
+      }
+      showError('');
+    });
+    els.downloadReportBtn.addEventListener('click', () => {
+      if (!lastReport) return showError('暂无报告可下载');
+      const blob = new Blob([lastReport], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${els.runId.textContent || 'diagnosis_report'}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+    els.allSegments.addEventListener('change', () => {
+      els.segmentIndex.disabled = els.allSegments.checked;
+    });
+    els.historyList.addEventListener('click', event => {
+      const item = event.target.closest('.history-item');
+      if (item) loadRun(item.dataset.run);
+    });
+    els.apiBase.addEventListener('change', () => {
+      checkApi();
+      loadHistory();
+    });
+
+    checkApi();
+    loadHistory();
+
+    async function loadMatKeys() {
+      els.matKey.innerHTML = '<option value="">留空自动选择 DE_time / FE_time / BA_time</option>';
+      els.matHint.textContent = '选择 .mat 文件后可自动读取变量列表。';
+      const firstMat = selectedFiles.find(file => file.name.toLowerCase().endsWith('.mat'));
+      if (!firstMat) return;
+      const form = new FormData();
+      form.append('file', firstMat);
+      try {
+        const res = await fetch(api('/api/fault/mat-keys'), { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok || data.code !== 0) throw new Error(data.detail || 'MAT变量读取失败');
+        const vars = data.data.variables || [];
+        vars.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.key;
+          opt.textContent = `${item.key} · ${item.shape.join('x')} · ${item.dtype}${item.preferred ? ' · 推荐' : ''}`;
+          if (item.preferred) opt.selected = true;
+          els.matKey.appendChild(opt);
+        });
+        els.matHint.textContent = vars.length
+          ? `已识别 ${vars.length} 个数值变量，推荐：${data.data.preferred_key || '-'}`
+          : '未识别到可用数值变量。';
+      } catch (err) {
+        els.matHint.textContent = err.message || String(err);
+      }
+    }
+  </script>
+</body>
+</html>

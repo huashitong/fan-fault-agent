@@ -1,0 +1,9 @@
+.env
+.env.local
+.env.*.local
+api_server*.log
+__pycache__/
+*.pyc
+fault_diagnosis/uploads/
+fault_diagnosis/runs/
+fault_diagnosis/*.db
